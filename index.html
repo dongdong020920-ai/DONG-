@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>我的播放器</title>
+    <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+</head>
+<body style="background:#000; margin:0; display:flex; justify-content:center; align-items:center; height:100vh;">
+    <video id="video" controls style="width: 100%; max-width: 800px;"></video>
+    <script>
+        const urlParams = new URLSearchParams(window.location.search);
+        const m3u8Url = urlParams.get('url'); 
+        const video = document.getElementById('video');
+        if (m3u8Url) {
+            if (video.canPlayType('application/vnd.apple.mpegurl')) {
+                video.src = m3u8Url;
+            } else if (Hls.isSupported()) {
+                const hls = new Hls();
+                hls.loadSource(m3u8Url);
+                hls.attachMedia(video);
+            }
+        }
+    </script>
+</body>
+</html>
