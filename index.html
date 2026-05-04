@@ -3,23 +3,30 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>我的播放器</title>
+    <title>全能播放器</title>
     <script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/dplayer@latest/dist/DPlayer.min.js"></script>
 </head>
-<body style="background:#000; margin:0; display:flex; justify-content:center; align-items:center; height:100vh;">
-    <video id="video" controls style="width: 100%; max-width: 800px;"></video>
+<body style="background:#000; margin:0;">
+    <div id="dplayer" style="height:100vh; width:100vw;"></div>
     <script>
         const urlParams = new URLSearchParams(window.location.search);
-        const m3u8Url = urlParams.get('url'); 
-        const video = document.getElementById('video');
-        if (m3u8Url) {
-            if (video.canPlayType('application/vnd.apple.mpegurl')) {
-                video.src = m3u8Url;
-            } else if (Hls.isSupported()) {
-                const hls = new Hls();
-                hls.loadSource(m3u8Url);
-                hls.attachMedia(video);
-            }
+        const videoUrl = urlParams.get('url');
+        
+        if (videoUrl) {
+            // 自动判断格式
+            let type = 'normal'; // 默认 mp4
+            if (videoUrl.includes('.m3u8')) type = 'hls';
+            if (videoUrl.includes('.flv')) type = 'flv';
+
+            const dp = new DPlayer({
+                container: document.getElementById('dplayer'),
+                video: {
+                    url: videoUrl,
+                    type: type
+                },
+                autoplay: true
+            });
         }
     </script>
 </body>
