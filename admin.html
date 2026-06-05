@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LiveQR · 管理后台</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#080910;
+  --surface:#0e0f16;
+  --border:#1c1e2a;
+  --accent:#00e5ff;
+  --accent2:#7b61ff;
+  --text:#dde1ec;
+  --muted:#4a4f66;
+  --danger:#ff4566;
+  --live:#ff3a3a;
+  --up:#ffcc00;
+}
+html,body{height:100%;background:var(--bg);color:var(--text);font-family:'Syne',sans-serif}
+
+/* ── SIDEBAR ── */
+.layout{display:flex;min-height:100vh}
+.sidebar{
+  width:230px;flex-shrink:0;
+  background:var(--surface);
+  border-right:1px solid var(--border);
+  display:flex;flex-direction:column;
+  padding:28px 16px 24px;
+  position:sticky;top:0;height:100vh;
+}
+.logo{
+  display:flex;align-items:center;gap:11px;
+  padding-bottom:24px;margin-bottom:24px;
+  border-bottom:1px solid var(--border);
+}
+.logo-mark{
+  width:36px;height:36px;border-radius:10px;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));
+  display:flex;align-items:center;justify-content:center;
+  font-size:18px;flex-shrink:0;
+  box-shadow:0 0 20px rgba(0,229,255,.3);
+}
+.logo-name{font-family:'Bebas Neue',cursive;font-size:22px;letter-spacing:3px;color:#fff;line-height:1}
+.logo-tag{font-size:9px;color:var(--muted);letter-spacing:2px;text-transform:uppercase;margin-top:2px}
+
+.nav{flex:1;display:flex;flex-direction:column;gap:3px}
+.nav-btn{
+  display:flex;align-items:center;gap:10px;
+  padding:10px 13px;border-radius:9px;
+  background:transparent;border:none;
+  color:var(--muted);cursor:pointer;
+  font-size:13px;font-family:'Syne',sans-serif;font-weight:600;
+  transition:all .15s;width:100%;text-align:left;
+}
+.nav-btn:hover{color:var(--text);background:rgba(255,255,255,.04)}
+.nav-btn.active{background:rgba(0,229,255,.08);color:var(--accent)}
+.nav-btn .dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.nav-chip{
+  margin-left:auto;background:var(--border);
+  border-radius:20px;padding:2px 9px;
+  font-size:11px;color:var(--muted);
+}
+
+.add-btn{
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));
+  border:none;border-radius:11px;
+  color:#000;font-weight:800;font-size:14px;
+  padding:13px;cursor:pointer;font-family:'Syne',sans-serif;
+  letter-spacing:.5px;margin-top:12px;
+  box-shadow:0 4px 24px rgba(0,229,255,.2);
+  transition:opacity .15s,transform .1s;
+}
+.add-btn:hover{opacity:.9;transform:translateY(-1px)}
+.add-btn:active{transform:translateY(0)}
+
+/* ── MAIN ── */
+.main{flex:1;padding:36px 40px;overflow-y:auto}
+.top-bar{display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:32px;flex-wrap:wrap;gap:16px}
+.page-title{font-family:'Bebas Neue',cursive;font-size:40px;letter-spacing:3px;color:#fff;line-height:1}
+.page-sub{font-size:12px;color:var(--muted);margin-top:4px;letter-spacing:.5px}
+
+.kpi-row{display:flex;gap:12px}
+.kpi{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:12px;padding:14px 20px;text-align:center;min-width:72px;
+}
+.kpi-n{font-size:26px;font-weight:800;color:var(--accent)}
+.kpi-n.y{color:var(--up)}.kpi-n.g{color:var(--muted)}
+.kpi-l{font-size:10px;color:var(--muted);letter-spacing:.5px;margin-top:2px}
+
+/* ── CARDS ── */
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px}
+.card{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:16px;padding:22px 20px;
+  display:flex;flex-direction:column;gap:9px;
+  transition:border-color .2s,box-shadow .2s;position:relative;overflow:hidden;
+}
+.card::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:2px;
+  background:linear-gradient(90deg,transparent,var(--accent),transparent);
+  opacity:0;transition:opacity .2s;
+}
+.card:hover{border-color:rgba(0,229,255,.25);box-shadow:0 8px 30px rgba(0,0,0,.3)}
+.card:hover::before{opacity:1}
+
+.card-head{display:flex;justify-content:space-between;align-items:center}
+.card-icon{font-size:32px;line-height:1}
+.badge{
+  font-size:10px;font-weight:700;letter-spacing:.8px;
+  border:1px solid;border-radius:20px;padding:3px 11px;
+}
+.badge-live{color:var(--live);border-color:rgba(255,58,58,.35);background:rgba(255,58,58,.08)}
+.badge-upcoming{color:var(--up);border-color:rgba(255,204,0,.3);background:rgba(255,204,0,.07)}
+.badge-ended{color:var(--muted);border-color:var(--border)}
+
+.card-title{font-size:15px;font-weight:700;color:#fff;margin-top:2px}
+.card-sub{font-size:13px;color:var(--muted)}
+.card-meta{display:flex;gap:16px;font-size:12px;color:#3a3f55;margin-top:2px}
+.card-url{
+  font-size:11px;background:#0a0b11;border:1px solid var(--border);
+  border-radius:7px;padding:7px 11px;
+  overflow:hidden;white-space:nowrap;text-overflow:ellipsis;
+  color:rgba(0,229,255,.5);font-family:monospace;margin-top:2px;
+}
+
+.card-actions{display:flex;gap:8px;margin-top:10px}
+.btn-qr{
+  flex:1;background:rgba(0,229,255,.09);border:1px solid rgba(0,229,255,.22);
+  color:var(--accent);border-radius:9px;padding:9px 0;
+  cursor:pointer;font-size:12px;font-weight:700;font-family:'Syne',sans-serif;
+  transition:background .15s;
+}
+.btn-qr:hover{background:rgba(0,229,255,.16)}
+.btn-icon{
+  background:var(--border);border:1px solid #252736;
+  color:var(--muted);border-radius:9px;padding:9px 13px;
+  cursor:pointer;font-size:14px;font-family:'Syne',sans-serif;
+  transition:color .15s;
+}
+.btn-icon:hover{color:var(--text)}
+.btn-del{
+  background:rgba(255,69,102,.07);border:1px solid rgba(255,69,102,.18);
+  color:var(--danger);border-radius:9px;padding:9px 13px;
+  cursor:pointer;font-family:'Syne',sans-serif;font-size:14px;
+  transition:background .15s;
+}
+.btn-del:hover{background:rgba(255,69,102,.13)}
+
+.empty{
+  grid-column:1/-1;text-align:center;padding:80px 0;
+  color:var(--muted);font-size:14px;
+}
+.empty-icon{font-size:52px;display:block;margin-bottom:14px;opacity:.4}
+
+/* ── MODAL BASE ── */
+.overlay{
+  position:fixed;inset:0;background:rgba(0,0,0,.8);
+  backdrop-filter:blur(6px);z-index:200;
+  display:flex;align-items:center;justify-content:center;
+}
+.modal{
+  background:var(--surface);border:1px solid #252736;
+  border-radius:22px;position:relative;
+  box-shadow:0 0 80px rgba(0,229,255,.06);
+  max-height:92vh;overflow-y:auto;
+  width:90vw;
+}
+.modal-close{
+  position:absolute;top:16px;right:18px;
+  background:var(--border);border:none;
+  color:var(--muted);font-size:15px;cursor:pointer;
+  width:30px;height:30px;border-radius:8px;
+  display:flex;align-items:center;justify-content:center;
+  transition:color .15s;
+}
+.modal-close:hover{color:#fff}
+
+/* ── QR MODAL ── */
+.qr-modal{max-width:400px;padding:40px 32px;text-align:center}
+.qr-sport-icon{font-size:48px;margin-bottom:10px}
+.qr-title{font-family:'Bebas Neue',cursive;font-size:24px;letter-spacing:2px;color:#fff;margin-bottom:4px}
+.qr-sub{font-size:13px;color:var(--muted);margin-bottom:22px}
+.qr-frame{
+  position:relative;display:inline-block;
+  padding:12px;border-radius:18px;
+  background:linear-gradient(135deg,rgba(0,229,255,.12),rgba(123,97,255,.08));
+  border:1px solid rgba(0,229,255,.15);
+  margin-bottom:16px;
+}
+.qr-img{width:200px;height:200px;border-radius:10px;display:block}
+.qr-hint{font-size:12px;color:var(--muted);margin-bottom:16px}
+.url-row{
+  display:flex;background:#0a0b11;border:1px solid var(--border);
+  border-radius:10px;overflow:hidden;margin-bottom:12px;text-align:left;
+}
+.url-txt{
+  flex:1;padding:11px 13px;font-size:11px;
+  color:rgba(0,229,255,.6);font-family:monospace;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.url-copy{
+  background:#1a1c28;border:none;color:var(--muted);
+  padding:0 16px;cursor:pointer;font-size:12px;
+  font-family:'Syne',sans-serif;font-weight:600;
+  white-space:nowrap;transition:color .15s;
+}
+.url-copy:hover{color:#fff}
+.qr-note{
+  font-size:11px;color:#2c2f42;
+  background:#0a0b11;border-radius:9px;
+  padding:11px 14px;line-height:1.6;
+}
+
+/* ── FORM MODAL ── */
+.form-modal{max-width:500px;padding:36px 32px}
+.form-head{font-family:'Bebas Neue',cursive;font-size:24px;letter-spacing:2px;color:#fff;margin-bottom:26px}
+.field{display:flex;flex-direction:column;gap:7px;margin-bottom:16px}
+.field-row{display:flex;gap:12px}
+.field-row .field{flex:1}
+label{font-size:11px;color:var(--muted);letter-spacing:.8px;text-transform:uppercase}
+input,select{
+  background:#0a0b11;border:1px solid var(--border);
+  border-radius:9px;color:var(--text);
+  padding:11px 13px;font-size:13px;
+  font-family:'Syne',sans-serif;outline:none;width:100%;
+  transition:border-color .15s;
+}
+input:focus,select:focus{border-color:rgba(0,229,255,.4)}
+input::placeholder{color:var(--muted)}
+.submit-btn{
+  width:100%;background:linear-gradient(135deg,var(--accent),var(--accent2));
+  border:none;border-radius:11px;color:#000;
+  font-weight:800;font-size:15px;padding:14px;
+  cursor:pointer;font-family:'Syne',sans-serif;
+  margin-top:8px;box-shadow:0 4px 24px rgba(0,229,255,.2);
+  transition:opacity .15s;
+}
+.submit-btn:hover{opacity:.9}
+
+/* loading spinner */
+.spin{
+  display:inline-block;width:18px;height:18px;
+  border:2px solid rgba(0,229,255,.2);border-top-color:var(--accent);
+  border-radius:50%;animation:spin .7s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* toast */
+.toast{
+  position:fixed;bottom:28px;left:50%;transform:translateX(-50%) translateY(20px);
+  background:#1a1c28;border:1px solid rgba(0,229,255,.2);
+  color:var(--accent);padding:10px 22px;border-radius:30px;
+  font-size:13px;font-weight:600;opacity:0;
+  transition:all .3s;z-index:999;pointer-events:none;
+}
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+
+@media(max-width:640px){
+  .sidebar{display:none}
+  .main{padding:20px 16px}
+  .page-title{font-size:30px}
+}
+</style>
+</head>
+<body>
+
+<!-- ══ CONFIG BANNER (shown until user fills keys) ══════════════════════════ -->
+<div id="config-banner" style="
+  position:fixed;inset:0;background:#080910;z-index:9999;
+  display:flex;align-items:center;justify-content:center;
+">
+  <div style="max-width:460px;width:90vw;text-align:center">
+    <div style="font-size:48px;margin-bottom:16px">⚡</div>
+    <div style="font-family:'Bebas Neue',cursive;font-size:32px;letter-spacing:3px;color:#fff;margin-bottom:8px">LiveQR 初始化</div>
+    <p style="color:#4a4f66;font-size:13px;margin-bottom:28px;line-height:1.7">
+      请填入你的 Supabase 项目信息<br>
+      登录 supabase.com → 你的项目 → Project Settings → API
+    </p>
+    <div style="display:flex;flex-direction:column;gap:12px;text-align:left">
+      <div>
+        <label style="font-size:11px;color:#4a4f66;letter-spacing:.8px;display:block;margin-bottom:6px">PROJECT URL</label>
+        <input id="cfg-url" style="width:100%;background:#0e0f16;border:1px solid #1c1e2a;border-radius:9px;color:#dde1ec;padding:11px 13px;font-size:13px;outline:none;font-family:'Syne',sans-serif" placeholder="https://xxxx.supabase.co">
+      </div>
+      <div>
+        <label style="font-size:11px;color:#4a4f66;letter-spacing:.8px;display:block;margin-bottom:6px">ANON PUBLIC KEY</label>
+        <input id="cfg-key" style="width:100%;background:#0e0f16;border:1px solid #1c1e2a;border-radius:9px;color:#dde1ec;padding:11px 13px;font-size:13px;outline:none;font-family:'Syne',sans-serif" placeholder="eyJhbGci...">
+      </div>
+    </div>
+    <button onclick="initSupabase()" style="
+      width:100%;margin-top:20px;
+      background:linear-gradient(135deg,#00e5ff,#7b61ff);
+      border:none;border-radius:11px;color:#000;
+      font-weight:800;font-size:15px;padding:14px;
+      cursor:pointer;font-family:'Syne',sans-serif;
+    ">连接数据库 →</button>
+    <p id="cfg-err" style="color:#ff4566;font-size:12px;margin-top:12px;min-height:18px"></p>
+  </div>
+</div>
+
+<!-- ══ MAIN APP ══════════════════════════════════════════════════════════════ -->
+<div class="layout" id="main-app" style="display:none">
+
+  <aside class="sidebar">
+    <div class="logo">
+      <div class="logo-mark">⚡</div>
+      <div>
+        <div class="logo-name">LiveQR</div>
+        <div class="logo-tag">直播管理系统</div>
+      </div>
+    </div>
+    <nav class="nav" id="sidebar-nav"></nav>
+    <button class="add-btn" onclick="openForm(null)">
+      <span style="font-size:16px">+</span> 新建赛事
+    </button>
+  </aside>
+
+  <main class="main">
+    <div class="top-bar">
+      <div>
+        <div class="page-title">赛事管理</div>
+        <div class="page-sub" id="page-sub">加载中...</div>
+      </div>
+      <div class="kpi-row" id="kpi-row"></div>
+    </div>
+    <div class="grid" id="card-grid">
+      <div class="empty"><span class="empty-icon">📡</span>加载中...</div>
+    </div>
+  </main>
+</div>
+
+<!-- QR Modal -->
+<div class="overlay" id="qr-overlay" style="display:none" onclick="closeQR()">
+  <div class="modal qr-modal" onclick="event.stopPropagation()">
+    <button class="modal-close" onclick="closeQR()">✕</button>
+    <div class="qr-sport-icon" id="qr-icon"></div>
+    <div class="qr-title" id="qr-title"></div>
+    <div class="qr-sub" id="qr-sub"></div>
+    <div class="qr-frame">
+      <img class="qr-img" id="qr-img" src="" alt="QR">
+    </div>
+    <p class="qr-hint">会员扫码后直接在手机浏览器播放</p>
+    <div class="url-row">
+      <span class="url-txt" id="qr-url-txt"></span>
+      <button class="url-copy" id="copy-btn" onclick="copyUrl()">复制</button>
+    </div>
+    <div class="qr-note">💡 截图保存二维码，发送到会员群或打印张贴即可</div>
+  </div>
+</div>
+
+<!-- Form Modal -->
+<div class="overlay" id="form-overlay" style="display:none" onclick="closeForm()">
+  <div class="modal form-modal" onclick="event.stopPropagation()">
+    <button class="modal-close" onclick="closeForm()">✕</button>
+    <div class="form-head" id="form-head">新建赛事</div>
+    <input type="hidden" id="f-id">
+    <div class="field">
+      <label>赛事名称 *</label>
+      <input id="f-title" placeholder="如：英超联赛 第38轮">
+    </div>
+    <div class="field">
+      <label>对阵信息</label>
+      <input id="f-subtitle" placeholder="如：曼城 vs 阿森纳">
+    </div>
+    <div class="field">
+      <label>直播流地址（m3u8 / rtmp）</label>
+      <input id="f-url" placeholder="https://... 或 rtmp://...">
+    </div>
+    <div class="field">
+      <label>开始时间</label>
+      <input id="f-time" placeholder="如：2026-06-10 20:00">
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label>运动项目</label>
+        <select id="f-sport">
+          <option>足球</option><option>篮球</option><option>网球</option>
+          <option>橄榄球</option><option>棒球</option><option>其他</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>状态</label>
+        <select id="f-status">
+          <option value="upcoming">即将开始</option>
+          <option value="live">直播中</option>
+          <option value="ended">已结束</option>
+        </select>
+      </div>
+    </div>
+    <button class="submit-btn" onclick="saveEvent()">保存赛事</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const SPORT_EMOJI = {足球:'⚽',篮球:'🏀',网球:'🎾',橄榄球:'🏈',棒球:'⚾',其他:'🏆'};
+const STATUS_LABEL = {live:'🔴 直播中',upcoming:'⏳ 即将开始',ended:'✓ 已结束'};
+const STATUS_CLASS = {live:'badge-live',upcoming:'badge-upcoming',ended:'badge-ended'};
+
+let db, events=[], filter='all', qrUrl='';
+
+// ── Supabase init ─────────────────────────────────────────────────────────────
+function initSupabase(){
+  const url = document.getElementById('cfg-url').value.trim();
+  const key = document.getElementById('cfg-key').value.trim();
+  if(!url||!key){ document.getElementById('cfg-err').textContent='请填写完整'; return; }
+  try{
+    db = window.supabase.createClient(url, key);
+    localStorage.setItem('lq_url', url);
+    localStorage.setItem('lq_key', key);
+    document.getElementById('config-banner').style.display='none';
+    document.getElementById('main-app').style.display='flex';
+    loadEvents();
+  } catch(e){
+    document.getElementById('cfg-err').textContent='连接失败：'+e.message;
+  }
+}
+
+// auto-restore saved keys
+window.addEventListener('DOMContentLoaded',()=>{
+  // Load saved fonts
+  const savedUrl = localStorage.getItem('lq_url');
+  const savedKey = localStorage.getItem('lq_key');
+  if(savedUrl && savedKey){
+    document.getElementById('cfg-url').value = savedUrl;
+    document.getElementById('cfg-key').value = savedKey;
+    try{
+      db = window.supabase.createClient(savedUrl, savedKey);
+      document.getElementById('config-banner').style.display='none';
+      document.getElementById('main-app').style.display='flex';
+      loadEvents();
+    } catch(e){ /* show config */ }
+  }
+});
+
+// ── Data ──────────────────────────────────────────────────────────────────────
+async function loadEvents(){
+  document.getElementById('card-grid').innerHTML=`<div class="empty"><span class="spin"></span></div>`;
+  const {data,error} = await db.from('events').select('*').order('created_at',{ascending:false});
+  if(error){ showToast('加载失败: '+error.message); return; }
+  events = data||[];
+  render();
+}
+
+async function saveEvent(){
+  const id    = document.getElementById('f-id').value;
+  const title = document.getElementById('f-title').value.trim();
+  if(!title){alert('请填写赛事名称');return;}
+  const sport = document.getElementById('f-sport').value;
+  const payload = {
+    title, sport,
+    subtitle:   document.getElementById('f-subtitle').value.trim(),
+    stream_url: document.getElementById('f-url').value.trim(),
+    start_time: document.getElementById('f-time').value.trim(),
+    status:     document.getElementById('f-status').value,
+  };
+  let error;
+  if(id){
+    ({error} = await db.from('events').update(payload).eq('id',id));
+  } else {
+    ({error} = await db.from('events').insert(payload));
+  }
+  if(error){alert('保存失败: '+error.message);return;}
+  closeForm();
+  showToast(id?'✅ 已更新':'✅ 赛事已创建');
+  loadEvents();
+}
+
+async function deleteEvent(id){
+  if(!confirm('确定删除该赛事？'))return;
+  await db.from('events').delete().eq('id',id);
+  showToast('已删除');
+  loadEvents();
+}
+
+// ── Render ────────────────────────────────────────────────────────────────────
+function render(){
+  const total = events.length;
+  const live  = events.filter(e=>e.status==='live').length;
+  const up    = events.filter(e=>e.status==='upcoming').length;
+
+  document.getElementById('page-sub').textContent = `共 ${total} 场赛事`;
+  document.getElementById('kpi-row').innerHTML = `
+    <div class="kpi"><div class="kpi-n">${live}</div><div class="kpi-l">直播中</div></div>
+    <div class="kpi"><div class="kpi-n y">${up}</div><div class="kpi-l">即将开始</div></div>
+    <div class="kpi"><div class="kpi-n g">${total}</div><div class="kpi-l">总计</div></div>
+  `;
+
+  const counts = {all:total,live,upcoming:up,ended:events.filter(e=>e.status==='ended').length};
+  document.getElementById('sidebar-nav').innerHTML = [
+    {val:'all',label:'全部赛事',dot:'#3a3f55'},
+    {val:'live',label:'直播中',dot:'#ff3a3a'},
+    {val:'upcoming',label:'即将开始',dot:'#ffcc00'},
+    {val:'ended',label:'已结束',dot:'#2c2f42'},
+  ].map(n=>`
+    <button class="nav-btn ${filter===n.val?'active':''}" onclick="setFilter('${n.val}')">
+      <span class="dot" style="background:${n.dot}"></span>
+      ${n.label}
+      <span class="nav-chip">${counts[n.val]}</span>
+    </button>`).join('');
+
+  const list = filter==='all' ? events : events.filter(e=>e.status===filter);
+  if(!list.length){
+    document.getElementById('card-grid').innerHTML=`<div class="empty"><span class="empty-icon">📭</span>暂无赛事</div>`;
+    return;
+  }
+  document.getElementById('card-grid').innerHTML = list.map(e=>`
+    <div class="card">
+      <div class="card-head">
+        <span class="card-icon">${SPORT_EMOJI[e.sport]||'🏆'}</span>
+        <span class="badge ${STATUS_CLASS[e.status]}">${STATUS_LABEL[e.status]}</span>
+      </div>
+      <div class="card-title">${e.title}</div>
+      <div class="card-sub">${e.subtitle||'—'}</div>
+      <div class="card-meta">
+        <span>🕐 ${e.start_time||'—'}</span>
+        <span>🏷 ${e.sport}</span>
+      </div>
+      ${e.stream_url?`<div class="card-url">${e.stream_url}</div>`:''}
+      <div class="card-actions">
+        <button class="btn-qr" onclick="openQR('${e.id}')">📲 生成二维码</button>
+        <button class="btn-icon" onclick="openForm('${e.id}')">✏️</button>
+        <button class="btn-del" onclick="deleteEvent('${e.id}')">🗑</button>
+      </div>
+    </div>`).join('');
+}
+
+function setFilter(f){filter=f;render();}
+
+// ── QR Modal ──────────────────────────────────────────────────────────────────
+function openQR(id){
+  const e = events.find(x=>x.id===id); if(!e) return;
+  // watch.html 与 admin.html 在同一目录
+  const url = window.location.href.replace('admin.html','watch.html')+'?id='+id;
+  qrUrl = url;
+  document.getElementById('qr-icon').textContent  = SPORT_EMOJI[e.sport]||'🏆';
+  document.getElementById('qr-title').textContent = e.title;
+  document.getElementById('qr-sub').textContent   = e.subtitle||'';
+  document.getElementById('qr-url-txt').textContent = url;
+  document.getElementById('copy-btn').textContent = '复制';
+  document.getElementById('qr-img').src =
+    `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(url)}&bgcolor=0e0f16&color=00e5ff&margin=10`;
+  document.getElementById('qr-overlay').style.display='flex';
+}
+function closeQR(){document.getElementById('qr-overlay').style.display='none'}
+function copyUrl(){
+  navigator.clipboard.writeText(qrUrl).then(()=>{
+    document.getElementById('copy-btn').textContent='✓ 已复制';
+    setTimeout(()=>document.getElementById('copy-btn').textContent='复制',2000);
+  });
+}
+
+// ── Form Modal ────────────────────────────────────────────────────────────────
+function openForm(id){
+  const e = id ? events.find(x=>x.id===id) : null;
+  document.getElementById('form-head').textContent = e ? '✏️ 编辑赛事' : '➕ 新建赛事';
+  document.getElementById('f-id').value       = e?.id||'';
+  document.getElementById('f-title').value    = e?.title||'';
+  document.getElementById('f-subtitle').value = e?.subtitle||'';
+  document.getElementById('f-url').value      = e?.stream_url||'';
+  document.getElementById('f-time').value     = e?.start_time||'';
+  document.getElementById('f-sport').value    = e?.sport||'足球';
+  document.getElementById('f-status').value   = e?.status||'upcoming';
+  document.getElementById('form-overlay').style.display='flex';
+}
+function closeForm(){document.getElementById('form-overlay').style.display='none'}
+
+// ── Toast ─────────────────────────────────────────────────────────────────────
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2500);
+}
+</script>
+</body>
+</html>
