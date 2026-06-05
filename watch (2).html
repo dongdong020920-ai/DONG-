@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>LiveQR · 直播观看</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Syne:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@latest/dist/hls.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#07080d;--surface:#0d0e16;--border:#1a1c28;
+  --accent:#00e5ff;--text:#dde1ec;--muted:#4a4f66;
+}
+html,body{
+  height:100%;background:var(--bg);
+  color:var(--text);font-family:'Syne',sans-serif;
+  overflow-x:hidden;
+}
+
+/* ── LOADING ── */
+.loading{
+  min-height:100vh;display:flex;align-items:center;justify-content:center;
+  flex-direction:column;gap:16px;
+}
+.spin{
+  width:36px;height:36px;
+  border:3px solid rgba(0,229,255,.15);border-top-color:var(--accent);
+  border-radius:50%;animation:spin .7s linear infinite;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+.load-text{font-size:13px;color:var(--muted);letter-spacing:.5px}
+
+/* ── ERROR ── */
+.error-page{
+  min-height:100vh;display:flex;align-items:center;justify-content:center;
+  flex-direction:column;gap:12px;text-align:center;padding:24px;
+}
+.error-icon{font-size:64px;opacity:.5}
+.error-title{font-family:'Bebas Neue',cursive;font-size:28px;letter-spacing:2px;color:#fff}
+.error-sub{font-size:13px;color:var(--muted);line-height:1.7}
+
+/* ── MAIN ── */
+.page{max-width:840px;margin:0 auto;padding:20px 16px 40px}
+
+/* Header */
+.header{
+  display:flex;justify-content:space-between;align-items:center;
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:14px;padding:16px 18px;margin-bottom:18px;
+}
+.header-left{display:flex;align-items:center;gap:14px}
+.header-icon{font-size:30px;line-height:1}
+.event-title{font-size:16px;font-weight:700;color:#fff;line-height:1.3}
+.event-sub{font-size:13px;color:var(--muted);margin-top:3px}
+
+.live-badge{
+  display:flex;align-items:center;gap:7px;flex-shrink:0;
+  background:rgba(255,58,58,.1);border:1px solid rgba(255,58,58,.3);
+  border-radius:20px;padding:5px 14px;
+  font-size:11px;font-weight:700;color:#ff4040;letter-spacing:1px;
+}
+.live-dot{
+  width:7px;height:7px;border-radius:50%;background:#ff4040;
+  animation:pulse 1.2s infinite;flex-shrink:0;
+}
+.upcoming-badge{
+  display:flex;align-items:center;gap:7px;flex-shrink:0;
+  background:rgba(255,204,0,.08);border:1px solid rgba(255,204,0,.25);
+  border-radius:20px;padding:5px 14px;
+  font-size:11px;font-weight:700;color:#ffcc00;letter-spacing:1px;
+}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.65)}}
+
+/* Player */
+.player-wrap{
+  width:100%;aspect-ratio:16/9;
+  background:#000;border-radius:14px;overflow:hidden;
+  border:1px solid var(--border);
+  display:flex;align-items:center;justify-content:center;
+  margin-bottom:18px;position:relative;
+}
+#player{width:100%;height:100%;display:block;outline:none}
+.player-overlay{
+  position:absolute;inset:0;
+  display:flex;align-items:center;justify-content:center;
+  flex-direction:column;gap:12px;
+  background:radial-gradient(ellipse at center,#0d0e16 0%,#07080d 100%);
+}
+.player-overlay-icon{font-size:56px;opacity:.4}
+.player-overlay-text{font-size:14px;color:var(--muted);text-align:center;line-height:1.7;max-width:280px}
+
+/* Info strip */
+.info-strip{
+  display:flex;gap:10px;flex-wrap:wrap;margin-bottom:20px;
+}
+.info-chip{
+  background:var(--surface);border:1px solid var(--border);
+  border-radius:10px;padding:10px 16px;
+}
+.info-chip-label{font-size:10px;color:var(--muted);letter-spacing:.5px;display:block;margin-bottom:3px}
+.info-chip-val{font-size:13px;font-weight:700;color:var(--text)}
+
+/* Footer brand */
+.brand-footer{
+  display:flex;align-items:center;justify-content:center;gap:8px;
+  border-top:1px solid var(--border);padding-top:20px;margin-top:4px;
+}
+.brand-mark{
+  width:24px;height:24px;border-radius:7px;
+  background:linear-gradient(135deg,var(--accent),#7b61ff);
+  display:flex;align-items:center;justify-content:center;font-size:12px;
+}
+.brand-name{font-family:'Bebas Neue',cursive;font-size:15px;letter-spacing:2px;color:#2c2f42}
+
+/* mobile tweaks */
+@media(max-width:480px){
+  .header{flex-wrap:wrap;gap:10px}
+  .event-title{font-size:15px}
+}
+</style>
+</head>
+<body>
+
+<!-- Loading state -->
+<div class="loading" id="loading">
+  <div class="spin"></div>
+  <div class="load-text">正在加载直播...</div>
+</div>
+
+<!-- Error state -->
+<div class="error-page" id="error-page" style="display:none">
+  <div class="error-icon">📡</div>
+  <div class="error-title" id="error-title">加载失败</div>
+  <div class="error-sub" id="error-sub">请检查链接或联系管理员</div>
+</div>
+
+<!-- Main watch page -->
+<div class="page" id="watch-page" style="display:none">
+
+  <div class="header">
+    <div class="header-left">
+      <span class="header-icon" id="ev-icon">⚽</span>
+      <div>
+        <div class="event-title" id="ev-title">—</div>
+        <div class="event-sub" id="ev-sub">—</div>
+      </div>
+    </div>
+    <div id="ev-badge"></div>
+  </div>
+
+  <div class="player-wrap" id="player-wrap">
+    <video id="player" controls playsinline autoplay muted></video>
+    <div class="player-overlay" id="player-overlay" style="display:none">
+      <div class="player-overlay-icon" id="overlay-icon">📡</div>
+      <div class="player-overlay-text" id="overlay-text">直播尚未开始</div>
+    </div>
+  </div>
+
+  <div class="info-strip" id="info-strip"></div>
+
+  <div class="brand-footer">
+    <div class="brand-mark">⚡</div>
+    <div class="brand-name">LiveQR</div>
+  </div>
+</div>
+
+<script>
+const SPORT_EMOJI={足球:'⚽',篮球:'🏀',网球:'🎾',橄榄球:'🏈',棒球:'⚾',其他:'🏆'};
+
+function showError(title, sub){
+  document.getElementById('loading').style.display='none';
+  document.getElementById('error-page').style.display='flex';
+  document.getElementById('error-title').textContent=title;
+  document.getElementById('error-sub').textContent=sub;
+}
+
+async function init(){
+  // ── 1. Get event id from URL ──────────────────────────────────────────────
+  const params = new URLSearchParams(window.location.search);
+  const id = params.get('id');
+  if(!id){ showError('链接无效','请重新扫描二维码'); return; }
+
+  // ── 2. Supabase config (hardcoded for mobile compatibility) ─────────────
+  const sbUrl = localStorage.getItem('lq_url') || 'https://dfcwscsmqgfrwybnisie.supabase.co';
+  const sbKey = localStorage.getItem('lq_key') || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRmY3dzY3NtcWdmcnd5Ym5pc2llIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA2MzU4ODgsImV4cCI6MjA5NjIxMTg4OH0.zDrcuOQEBRcfKGT2ZGPMhuGRv3P65WsXecz6KKs7sBE';
+
+  const db = window.supabase.createClient(sbUrl, sbKey);
+
+  // ── 3. Fetch event ────────────────────────────────────────────────────────
+  const {data,error} = await db.from('events').select('*').eq('id',id).single();
+  if(error||!data){ showError('赛事不存在','该二维码对应的赛事已删除或不存在'); return; }
+
+  const e = data;
+  document.getElementById('loading').style.display='none';
+  document.getElementById('watch-page').style.display='block';
+  document.title = `${e.title} · LiveQR`;
+
+  // ── 4. Fill header ────────────────────────────────────────────────────────
+  document.getElementById('ev-icon').textContent  = SPORT_EMOJI[e.sport]||'🏆';
+  document.getElementById('ev-title').textContent = e.title;
+  document.getElementById('ev-sub').textContent   = e.subtitle||e.sport;
+
+  const badge = document.getElementById('ev-badge');
+  if(e.status==='live'){
+    badge.innerHTML=`<div class="live-badge"><span class="live-dot"></span>LIVE</div>`;
+  } else if(e.status==='upcoming'){
+    badge.innerHTML=`<div class="upcoming-badge">⏳ 即将开始</div>`;
+  }
+
+  // ── 5. Info chips ─────────────────────────────────────────────────────────
+  const chips=[
+    {label:'运动项目',val:e.sport},
+    {label:'开始时间',val:e.start_time||'待定'},
+    {label:'状态',val:{live:'🔴 直播中',upcoming:'⏳ 即将开始',ended:'✓ 已结束'}[e.status]},
+  ];
+  document.getElementById('info-strip').innerHTML = chips.map(c=>`
+    <div class="info-chip">
+      <span class="info-chip-label">${c.label}</span>
+      <span class="info-chip-val">${c.val}</span>
+    </div>`).join('');
+
+  // ── 6. Player ─────────────────────────────────────────────────────────────
+  const video   = document.getElementById('player');
+  const overlay = document.getElementById('player-overlay');
+
+  if(!e.stream_url){
+    video.style.display='none';
+    overlay.style.display='flex';
+    document.getElementById('overlay-icon').textContent='📡';
+    document.getElementById('overlay-text').textContent=
+      e.status==='upcoming'
+        ? `直播尚未开始\n请于 ${e.start_time||'赛事开始时'} 再次扫码`
+        : '暂无直播源';
+    return;
+  }
+
+  if(e.status==='ended'){
+    video.style.display='none';
+    overlay.style.display='flex';
+    document.getElementById('overlay-icon').textContent='🏁';
+    document.getElementById('overlay-text').textContent='本场赛事已结束';
+    return;
+  }
+
+  // Try native HLS (Safari/iOS)
+  if(video.canPlayType('application/vnd.apple.mpegurl')){
+    video.src = e.stream_url;
+    video.play().catch(()=>{});
+    return;
+  }
+
+  // hls.js for Chrome/Firefox
+  if(window.Hls && window.Hls.isSupported()){
+    const hls = new window.Hls({enableWorker:true});
+    hls.loadSource(e.stream_url);
+    hls.attachMedia(video);
+    hls.on(window.Hls.Events.MANIFEST_PARSED, ()=> video.play().catch(()=>{}));
+    hls.on(window.Hls.Events.ERROR, (_,d)=>{
+      if(d.fatal){
+        video.style.display='none';
+        overlay.style.display='flex';
+        document.getElementById('overlay-icon').textContent='⚠️';
+        document.getElementById('overlay-text').textContent='直播流加载失败\n请稍后重试或联系管理员';
+      }
+    });
+    return;
+  }
+
+  // Fallback: try direct src (rtmp won't work in browser, but m3u8 might)
+  video.src = e.stream_url;
+  video.play().catch(()=>{
+    video.style.display='none';
+    overlay.style.display='flex';
+    document.getElementById('overlay-icon').textContent='⚠️';
+    document.getElementById('overlay-text').textContent='您的浏览器不支持此格式\n请使用 Chrome 或 Safari';
+  });
+}
+
+init();
+</script>
+</body>
+</html>
