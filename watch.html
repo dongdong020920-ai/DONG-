@@ -182,13 +182,9 @@ async function init(){
   const id = params.get('id');
   if(!id){ showError('链接无效','请重新扫描二维码'); return; }
 
-  // ── 2. Get Supabase config (stored by admin.html, or hardcode here) ───────
-  const sbUrl = localStorage.getItem('lq_url');
-  const sbKey = localStorage.getItem('lq_key');
-  if(!sbUrl||!sbKey){
-    showError('系统未配置','请先让管理员登录后台完成初始化');
-    return;
-  }
+  // ── 2. Supabase config (hardcoded for mobile compatibility) ─────────────
+  const sbUrl = localStorage.getItem('lq_url') || 'https://dfcwscsmqgfrwybnisie.supabase.co';
+  const sbKey = localStorage.getItem('lq_key') || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRmY3dzY3NtcWdmcnd5Ym5pc2llIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA2MzU4ODgsImV4cCI6MjA5NjIxMTg4OH0.zDrcuOQEBRcfKGT2ZGPMhuGRv3P65WsXecz6KKs7sBE';
 
   const db = window.supabase.createClient(sbUrl, sbKey);
 
